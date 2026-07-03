@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import xlsx from 'xlsx';
 import AdmZip from 'adm-zip';
 import { v2 as cloudinary } from 'cloudinary';
+import { onRequest } from 'firebase-functions/v2/https';
 import { initDb, getDb } from './db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -662,13 +663,20 @@ app.post('/api/admin/import-excel', upload.single('excel'), async (req, res) => 
   }
 });
 
-// Start Express server and initialize DB
-app.listen(PORT, async () => {
-  console.log(`Server is running on port ${PORT}`);
-  try {
-    await initDb();
-    console.log('SQLite database initialized successfully');
-  } catch (err) {
-    console.error('Database initialization failed:', err);
-  }
-});
+// Start Express server locally or initialize for Cloud Function
+if (!process.env.K_SERVICE && !process.env.FUNCTIONS_EMULATOR) {
+  app.listen(PORT, async () => {
+    console.log(`Server is running on port ${PORT}`);
+    try {
+      await initDb();
+      console.log('SQLite database initialized successfully');
+    } catch (err) {
+      console.error('Database initialization failed:', err);
+    }
+  });
+} else {
+  initDb().catch(err => console.error('Database initialization failed in Cloud Function:', err));
+}
+
+// Export Cloud Function for Firebase v2
+export const api = onRequest({ cors: true, timeoutSeconds: 300, memory: '1GiB' }, app);
